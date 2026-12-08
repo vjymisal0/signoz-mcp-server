@@ -1,0 +1,38 @@
+name: Check released Apple Silicon executables
+on:
+  push:
+    branches: [investigate/macos-launch-496]
+permissions: {}
+jobs:
+  launch:
+    runs-on: xcode-27
+    timeout-minutes: 5
+    steps:
+      - name: Launch fresh installations and an upgrade
+        shell: bash
+        run: |
+          set -eu
+          sw_vers
+          uname -m
+          root="$RUNNER_TEMP/releases"
+          mkdir -p "$root/installed"
+          for version in v1.0.0 v1.0.1; do
+            mkdir -p "$root/$version"
+            cd "$root/$version"
+            base="https://github.com/SigNoz/signoz-mcp-server/releases/download/$version"
+            archive=signoz-mcp-server_darwin_arm64.tar.gz
+            curl -fsSLO "$base/$archive"
+            curl -fsSL "$base/signoz-mcp-server_${version#v}_checksums.txt" | grep "$archive" | shasum -a 256 -c -
+            tar xzf "$archive"
+            src=signoz-mcp-server_darwin_arm64/bin/signoz-mcp-server
+            codesign --verify --strict --verbose "$src"
+            for dst in "$root/installed/signoz-mcp-server" "$PWD/fresh-server"; do
+              cp "$src" "$dst"
+              stat -f '%N %z bytes' "$dst"
+              status=0
+              "$dst" </dev/null >launch.log 2>&1 || status=$?
+              cat launch.log
+              echo "exit=$status"
+              grep -F SIGNOZ_API_KEY launch.log
+            done
+          done
