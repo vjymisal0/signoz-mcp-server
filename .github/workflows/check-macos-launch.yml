@@ -5,7 +5,11 @@ on:
 permissions: {}
 jobs:
   launch:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
       - name: Launch fresh installations and an upgrade
